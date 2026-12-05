@@ -1,0 +1,66 @@
+name: Build COC AUTO MANAGER APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Extract source
+        run: unzip -o COC_AUTO_MANAGER_TH5_source.zip -d source
+
+      - name: Fix build file
+        run: |
+          FILE=$(find source -path '*/app/build.gradle' -type f | head -n 1)
+          test -n "$FILE"
+          cat > "$FILE" <<'EOF'
+          plugins {
+              id 'com.android.application'
+              id 'org.jetbrains.kotlin.android'
+          }
+          android {
+              namespace 'com.cart3r.cocmanager'
+              compileSdk 35
+              defaultConfig {
+                  applicationId 'com.cart3r.cocmanager'
+                  minSdk 23
+                  targetSdk 35
+                  versionCode 1
+                  versionName '1.0'
+              }
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = '17'
+              }
+          }
+          EOF
+
+      - name: Build APK
+        run: |
+          SETTINGS=$(find source -name settings.gradle -type f | head -n 1)
+          test -n "$SETTINGS"
+          cd "$(dirname "$SETTINGS")"
+          gradle assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: COC-AUTO-MANAGER-APK
+          path: source/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
